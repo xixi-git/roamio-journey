@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarDays, Compass, Trash, Edit3, MapPin, Plus, Wallet } from 'lucide-react';
 import { toast } from "sonner";
 import { Link } from 'react-router';
-import { getDateRange, formatPlanRange, readTripPlans } from './tripPlans';
-import type { TripPlan } from '../../features/trips/types';
+import { formatPlanRange, getDateRange } from '@/features/trips/dates';
+import { readTripPlans } from '@/features/trips/storage';
+import type { TripPlan } from '@/features/trips/types';
 import './trips.css';
 
 function planStatus(plan: TripPlan) {

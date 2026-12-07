@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { Edit } from 'lucide-react';
 import { Link } from 'react-router';
-import { isTripFuture, formatTripRange } from '../../../../features/trips/model';
-import type { Trip } from '../../../../features/trips/types';
+import { isTripFuture, formatTripRange } from '@/features/trips/model';
+import type { Trip } from '@/features/trips/types';
 
 
 export default function HomeFuture({ trips }: { trips: Trip[] }) {

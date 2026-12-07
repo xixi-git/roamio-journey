@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, ImagePlus, MapPin, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { createId, createDefaultDates, formatDate, getDateRange, readTripPlans, writeTripPlans } from './tripPlans';
-import type { ItineraryDay, PlanInspiration, TripPlan } from '../../features/trips/types';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { createDefaultDates, formatDate, getDateRange } from '@/features/trips/dates';
+import { createId } from '@/features/trips/ids';
+import { readTripPlans, writeTripPlans } from '@/features/trips/storage';
+import { hasCompleteDestination, hasValidCoordinates } from '@/features/trips/validation';
+import type { ItineraryDay, PlanInspiration, TripPlan } from '@/features/trips/types';
 import './trips.css';
 
 const blankInspiration = (): PlanInspiration => ({ id: createId(), kind: 'place', locationName: '', reason: '', imageUrl: '' });
@@ -28,25 +31,9 @@ function syncItinerary(days: ItineraryDay[], start: string, end: string) {
     : { date, title: `Day ${index + 1}`, morning: '', afternoon: '', evening: '', notes: '' });
 }
 
-function hasValidCoordinates(coordinates?: TripPlan['coordinates']) {
-  return Boolean(coordinates
-    && Number.isFinite(coordinates.lat)
-    && coordinates.lat >= -90
-    && coordinates.lat <= 90
-    && Number.isFinite(coordinates.lon)
-    && coordinates.lon >= -180
-    && coordinates.lon <= 180);
-}
-
-function hasCompleteDestination(plan: TripPlan) {
-  return Boolean(plan.city.trim()
-    && plan.country.trim()
-    && /^[A-Z]{2}$/.test(plan.countryCode)
-    && hasValidCoordinates(plan.coordinates));
-}
-
 export default function TripPlanForm() {
   const { planId } = useParams();
+  const { search } = useLocation();
   const navigate = useNavigate();
   const editing = Boolean(planId);
   const [draft, setDraft] = useState<TripPlan>(() => createDraft());
@@ -57,6 +44,21 @@ export default function TripPlanForm() {
   const [locationSearchFailed, setLocationSearchFailed] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (planId) return;
+    const params = new URLSearchParams(search);
+    const city = params.get('city')?.trim() ?? '';
+    const country = params.get('country')?.trim() ?? '';
+    const countryCode = params.get('countryCode')?.trim().toUpperCase() ?? '';
+    const latitude = params.get('lat');
+    const longitude = params.get('lon');
+    if (latitude === null || longitude === null) return;
+    const coordinates = { lat: Number(latitude), lon: Number(longitude) };
+    if (!city || !country || !/^[A-Z]{2}$/.test(countryCode) || !hasValidCoordinates(coordinates)) return;
+    setDraft((current) => ({ ...current, city, country, countryCode, coordinates }));
+    setPlaceSelected(true);
+  }, [planId, search]);
 
   useEffect(() => {
     if (!planId) return;
@@ -163,9 +165,13 @@ export default function TripPlanForm() {
       updatedAt: new Date().toISOString(),
     };
     const plans = readTripPlans();
-    writeTripPlans(editing
+    const saved = writeTripPlans(editing
       ? plans.map((item) => item.id === plan.id ? plan : item)
       : [plan, ...plans]);
+    if (!saved) {
+      setError('每个行程都必须先确认城市、国家和地图坐标，才能保存。');
+      return;
+    }
     navigate(`/trips/${plan.id}`);
   };
 

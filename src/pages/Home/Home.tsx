@@ -6,8 +6,9 @@ import Calendar from './components/Calendar/Calendar';
 import Future from './components/Future/Future';
 import History from './components/History/History';
 import HomeMap from './components/Map/Map';
-import { type Trip } from '../../features/trips/types';
-import { readTripPlans, toHomeTrip } from '../Trips/tripPlans';
+import type { Trip } from '@/features/trips/types';
+import { toHomeTrip } from '@/features/trips/converters';
+import { readTripPlans } from '@/features/trips/storage';
 import { primaryNavigation } from '@/config/navigation';
 
 

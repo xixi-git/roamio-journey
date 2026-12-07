@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowUpRight, CalendarDays, ChevronDown, Globe2, MapPin, MessageCircle, Minus, Plus, Send } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, ChevronDown, Globe2, MapPin, Minus, Plus } from 'lucide-react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { ComposableMap, Geography, Geographies, Marker } from 'react-simple-maps/core';
 import { ZoomableGroup } from 'react-simple-maps/zoom';
 import type { TripPlan } from '@/features/trips/types';
-import { createId, readTripPlans, writeTripPlans } from '@/pages/Trips/tripPlans';
+import { createId } from '@/features/trips/ids';
+import { readTripPlans, writeTripPlans } from '@/features/trips/storage';
+import DestinationPreviewPanel from './components/DestinationPreviewPanel';
+import CitySearch, { type CitySearchResult } from './components/CitySearch';
 import './MapPage.css';
 
 const GEOGRAPHY_URL = '/world/countries-110m.json';
 const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 2;
+const MAX_ZOOM = 3;
 const COUNTRY_ALIASES: Record<string, string> = {
   'united states': 'united states of america',
   'turkiye': 'turkey',
@@ -25,10 +29,6 @@ function localToday() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
-}
-
 function statusOf(plan: TripPlan, today: string) {
   if (plan.end < today) return 'visited';
   if (plan.start <= today) return 'ongoing';
@@ -39,9 +39,9 @@ export default function MapPage() {
   const [plans, setPlans] = useState<TripPlan[]>(readTripPlans);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState('all');
+  const [searchedPlace, setSearchedPlace] = useState<CitySearchResult | null>(null);
   const [zoom, setZoom] = useState(1);
   const [center, setCenter] = useState<[number, number]>([0, 15]);
-  const [reflection, setReflection] = useState('');
 
   useEffect(() => {
     const refreshPlans = () => setPlans(readTripPlans());
@@ -61,16 +61,41 @@ export default function MapPage() {
   const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) ?? null;
   const selectedCountryName = countries.find((plan) => plan.countryCode === selectedCountry)?.country;
 
-  const saveReflection = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!selectedPlan || !reflection.trim()) return;
+  const saveReflection = (body: string) => {
+    if (!selectedPlan || !body) return;
     const now = new Date().toISOString();
     const updatedPlans = plans.map((plan) => plan.id === selectedPlan.id
-      ? { ...plan, reflections: [...(plan.reflections ?? []), { id: createId(), body: reflection.trim(), createdAt: now, updatedAt: now }], updatedAt: now }
+      ? { ...plan, reflections: [...(plan.reflections ?? []), { id: createId(), body, createdAt: now, updatedAt: now }], updatedAt: now }
       : plan);
-    writeTripPlans(updatedPlans);
+    if (!writeTripPlans(updatedPlans)) {
+      toast.error('Every trip needs a confirmed city and map coordinates before it can be saved.');
+      return;
+    }
     setPlans(updatedPlans);
-    setReflection('');
+  };
+
+  const selectCity = (place: CitySearchResult, existingPlanId?: string) => {
+    setSelectedCountry('all');
+    setCenter([place.longitude, place.latitude]);
+    setZoom(Math.max(zoom, 1.5));
+    if (existingPlanId) {
+      setSearchedPlace(null);
+      setSelectedPlanId(existingPlanId);
+      return;
+    }
+    setSelectedPlanId(null);
+    setSearchedPlace(place);
+  };
+
+  const makePlanUrl = (place: CitySearchResult) => {
+    const params = new URLSearchParams({
+      city: place.name,
+      country: place.country,
+      countryCode: place.country_code.toUpperCase(),
+      lat: String(place.latitude),
+      lon: String(place.longitude),
+    });
+    return `/trips/new?${params.toString()}`;
   };
 
   const zoomBy = (amount: number) => setZoom((current) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round((current + amount) * 10) / 10)));
@@ -84,11 +109,11 @@ export default function MapPage() {
             <h1>Places you carry<span>.</span></h1>
             <p>Every trip leaves a mark. See where you’ve been, what’s ahead, and the memories in between.</p>
           </div>
-          <Link className="map-plan-button" to="/trips/new">Plan a new trip <ArrowUpRight /></Link>
         </header>
 
         <section className="journey-map-card" aria-label="Trip map">
           <div className="journey-map-toolbar">
+            <CitySearch plans={plans} onSelect={selectCity} />
             <div className="journey-map-stats"><span><strong>{visitedCount}</strong> visited</span><i /><span><strong>{plannedCount}</strong> planned</span></div>
             <label className="journey-country-filter"><span className="sr-only">Highlight a country</span><select value={selectedCountry} onChange={(event) => setSelectedCountry(event.target.value)}><option value="all">All countries</option>{countries.map((country) => <option key={country.countryCode} value={country.countryCode}>{country.country}</option>)}</select><ChevronDown /></label>
           </div>
@@ -103,42 +128,23 @@ export default function MapPage() {
               {destinations.map((plan) => {
                 const status = statusOf(plan, today);
                 const isSelected = plan.id === selectedPlanId;
-                return <Marker key={plan.id} coordinates={[plan.coordinates!.lon, plan.coordinates!.lat]} className={`journey-destination ${status}${isSelected ? ' active' : ''}`} onClick={() => setSelectedPlanId(plan.id)}>
-                  <g role="button" tabIndex={0} aria-label={`${plan.city}, ${plan.country}; ${status}`} onClick={() => setSelectedPlanId(plan.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedPlanId(plan.id); }}>
+                return <Marker key={plan.id} coordinates={[plan.coordinates!.lon, plan.coordinates!.lat]} className={`journey-destination ${status}${isSelected ? ' active' : ''}`} onClick={() => { setSearchedPlace(null); setSelectedPlanId(plan.id); }}>
+                  <g role="button" tabIndex={0} aria-label={`${plan.city}, ${plan.country}; ${status}`} onClick={() => { setSearchedPlace(null); setSelectedPlanId(plan.id); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { setSearchedPlace(null); setSelectedPlanId(plan.id); } }}>
                     <circle className="journey-marker-halo" r={8} /><circle className="journey-marker-dot" r={3} />
                     <text x={11} y={-7}>{plan.city}</text>
                   </g>
                 </Marker>;
               })}
+              {searchedPlace && <Marker coordinates={[searchedPlace.longitude, searchedPlace.latitude]} className="journey-search-destination"><g aria-label={`${searchedPlace.name}, ${searchedPlace.country}`}><circle r={9} /><circle r={3} /><text x={12} y={-8}>{searchedPlace.name}</text></g></Marker>}
             </ZoomableGroup>
           </ComposableMap>
           {selectedCountryName && <span className="journey-selected-country"><i />{selectedCountryName}</span>}
           <div className="journey-map-legend"><span><i className="legend-visited" />Visited</span><span><i className="legend-ongoing" />In progress</span><span><i className="legend-planned" />Planned</span><span><i className="legend-country" />Selected country</span></div>
           <div className="journey-map-zoom"><button type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(.1)}><Plus /></button><output>{Math.round(zoom * 100)}%</output><button type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => zoomBy(-.1)}><Minus /></button></div>
+          {searchedPlace && <div className="map-place-card"><span>CONFIRM DESTINATION</span><strong>{searchedPlace.name}</strong><small>{searchedPlace.country}</small><Link to={makePlanUrl(searchedPlace)}>Use this city and create a plan <ArrowUpRight /></Link></div>}
           {!destinations.length && <div className="journey-map-empty"><MapPin /><strong>Your map is waiting for its first pin.</strong><span>Add a trip to see it appear here.</span><Link to="/trips/new">Create your first trip <ArrowUpRight /></Link></div>}
+          {selectedPlan && <DestinationPreviewPanel key={selectedPlan.id} plan={selectedPlan} status={statusOf(selectedPlan, today)} onClose={() => setSelectedPlanId(null)} onSaveReflection={saveReflection} />}
         </section>
-
-        <div className="map-page-content">
-          <section className="map-destinations-section">
-            <div className="map-section-heading"><div><span>YOUR COLLECTION</span><h2>Trips on the map</h2></div><span>{plans.length} {plans.length === 1 ? 'trip' : 'trips'}</span></div>
-            {plans.length ? <div className="map-trip-list">{[...plans].sort((a, b) => b.start.localeCompare(a.start)).map((plan) => <button type="button" key={plan.id} className={`map-trip-row${selectedPlanId === plan.id ? ' selected' : ''}`} onClick={() => setSelectedPlanId(plan.id)}>
-              <span className={`map-trip-thumb ${statusOf(plan, today)}`} style={plan.coverImage ? { backgroundImage: `url("${plan.coverImage}")` } : undefined} />
-              <span className="map-trip-row-copy"><strong>{plan.city}</strong><span>{plan.country} · {formatDate(plan.start)}</span></span>
-              <span className={`map-trip-status ${statusOf(plan, today)}`}>{statusOf(plan, today) === 'visited' ? 'Visited' : statusOf(plan, today) === 'ongoing' ? 'In progress' : 'Planned'}</span>
-            </button>)}</div> : <p className="map-list-empty">Your trips will appear here after you create a plan.</p>}
-          </section>
-
-          <aside className="map-memory-panel">
-            {selectedPlan ? <>
-              <div className="map-memory-heading"><span><MessageCircle /> TRIP MEMORY</span><Link to={`/trips/${selectedPlan.id}`} aria-label={`Open ${selectedPlan.city} trip details`}><ArrowUpRight /></Link></div>
-              <h2>{selectedPlan.city}<span>.</span></h2>
-              <p className="map-memory-meta"><MapPin />{selectedPlan.country}<i /><CalendarDays />{formatDate(selectedPlan.start)} – {formatDate(selectedPlan.end)}</p>
-              {selectedPlan.summary && <p className="map-memory-summary">{selectedPlan.summary}</p>}
-              <div className="map-reflections-list">{(selectedPlan.reflections ?? []).length ? selectedPlan.reflections!.map((item) => <article key={item.id}><p>{item.body}</p><time dateTime={item.createdAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(item.createdAt))}</time></article>) : <p className="map-no-reflections">No memories written yet. Save a thought from this trip.</p>}</div>
-              <form className="map-reflection-form" onSubmit={saveReflection}><label htmlFor="trip-reflection">Add a thought</label><textarea id="trip-reflection" value={reflection} onChange={(event) => setReflection(event.target.value)} maxLength={2000} placeholder="What do you want to remember?" rows={3} /><div><span>{reflection.length}/2000</span><button type="submit" disabled={!reflection.trim()}><Send />Save memory</button></div></form>
-            </> : <div className="map-memory-empty"><MessageCircle /><span>SELECT A PIN</span><h2>Your stories live here.</h2><p>Choose a destination on the map or in your trip list to read and write its memories.</p></div>}
-          </aside>
-        </div>
       </div>
     </div>
   );

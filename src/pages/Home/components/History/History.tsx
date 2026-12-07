@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react';
-import { isTripPast, formatTripRange } from '../../../../features/trips/model';
-import type { Trip } from '../../../../features/trips/types';
+import { isTripPast, formatTripRange } from '@/features/trips/model';
+import type { Trip } from '@/features/trips/types';
 
 
 export default function HomeHistory({ trips }: { trips: Trip[] }) {

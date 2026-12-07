@@ -15,7 +15,7 @@
 .round-action svg { width:19px; height:19px; stroke-width:1.8; }
 .plan-button { min-height:42px; margin-left:2px; padding:0 21px; border:0; border-radius:25px; background:var(--color-accent); font-size:var(--text-14); font-weight:700; white-space:nowrap; transition:background .2s,transform .2s; }
 .plan-button:hover { background:var(--color-accent-hover); transform:translateY(-1px); }
-.dashboard-grid { display:grid; grid-template-columns:1fr 1.65fr 1.36fr; grid-template-rows:clamp(300px,23vw,390px) clamp(355px,27vw,460px); gap:8px; }
+.dashboard-grid { display:grid; grid-template-columns:1fr 1.65fr 1.36fr; grid-template-rows:auto auto; gap:8px; }
 .home-panel { position:relative; min-width:0; overflow:hidden; border:1px solid #ffffffd9; border-radius:23px; background:linear-gradient(135deg,#f5fafbe6,#eef7f8de); box-shadow:0 3px 10px #4773830a; }
 .account-panel { min-height:300px; color:#fff; background:#81b8d1; }
 .account-panel>img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:52% 35%; }

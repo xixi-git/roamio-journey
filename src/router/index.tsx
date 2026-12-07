@@ -18,11 +18,44 @@ export const router = createBrowserRouter([
         },
         children: [
           {
-            path: 'trips',
+            path: 'ai-planner',
             lazy: async () => {
-              const { default: MyTrips } = await import('@/pages/Trips/MyTrips');
-              return { Component: MyTrips };
+              const { default: AiPlanner } = await import('@/pages/Trips/AiPlanner');
+              return { Component: AiPlanner };
             },
+          },
+          {
+            path: 'trips',
+            children: [
+              {
+                index: true,
+                lazy: async () => {
+                  const { default: MyTrips } = await import('@/pages/Trips/MyTrips');
+                  return { Component: MyTrips };
+                },
+              },
+              {
+                path: 'new',
+                lazy: async () => {
+                  const { default: TripPlanForm } = await import('@/pages/Trips/TripPlanForm');
+                  return { Component: TripPlanForm };
+                },
+              },
+              {
+                path: ':planId/edit',
+                lazy: async () => {
+                  const { default: TripPlanForm } = await import('@/pages/Trips/TripPlanForm');
+                  return { Component: TripPlanForm };
+                },
+              },
+              {
+                path: ':planId',
+                lazy: async () => {
+                  const { default: TripDetails } = await import('@/pages/Trips/TripDetails');
+                  return { Component: TripDetails };
+                },
+              },
+            ]
           },
           {
             path: 'map',
@@ -47,27 +80,6 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      {
-            path: 'trips/new',
-            lazy: async () => {
-              const { default: TripPlanForm } = await import('@/pages/Trips/TripPlanForm');
-              return { Component: TripPlanForm };
-            },
-          },
-          {
-            path: 'trips/:planId/edit',
-            lazy: async () => {
-              const { default: TripPlanForm } = await import('@/pages/Trips/TripPlanForm');
-              return { Component: TripPlanForm };
-            },
-          },
-          {
-            path: 'trips/:planId',
-            lazy: async () => {
-              const { default: TripDetails } = await import('@/pages/Trips/TripDetails');
-              return { Component: TripDetails };
-            },
-          },
     ],
   },
 ]);
