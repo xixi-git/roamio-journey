@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { ArrowUp, Bot, Check, MapPin, Sparkles, WandSparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import type { ItineraryDay, PlanInspiration, TripPlan } from '@/features/trips/types';
@@ -54,7 +54,7 @@ export default function AiPlanner() {
     setMessages((items) => [...items, { role: 'user', text: value }, { role: 'assistant', text: replyTo(value) }]);
     setInput('');
   };
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); send(input); };
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => { event.preventDefault(); send(input); };
   const createPlan = async () => {
     setSaving(true); setError('');
     try {

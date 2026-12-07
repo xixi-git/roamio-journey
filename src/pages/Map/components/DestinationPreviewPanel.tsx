@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { CalendarDays, Check, Clock3, Copy, Edit3, MessageCircle, Send, X } from 'lucide-react';
+import { useState, type SubmitEvent } from 'react';
+import { CalendarDays, Clock3, Copy, Edit3, MessageCircle, Send, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { TripPlan } from '@/features/trips/types';
@@ -21,7 +21,7 @@ function formatDate(value: string) {
 export default function DestinationPreviewPanel({ plan, status, onClose, onSaveReflection }: DestinationPreviewPanelProps) {
   const [reflection, setReflection] = useState('');
 
-  const saveReflection = (event: FormEvent<HTMLFormElement>) => {
+  const saveReflection = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!reflection.trim()) return;
     onSaveReflection(reflection.trim());

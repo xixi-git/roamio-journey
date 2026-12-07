@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type SubmitEvent } from 'react';
 import { ArrowLeft, Check, ImagePlus, MapPin, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { createDefaultDates, formatDate, getDateRange } from '@/features/trips/dates';
@@ -139,7 +139,7 @@ export default function TripPlanForm() {
     inspirations: current.inspirations.map((item) => item.id === id ? { ...item, [key]: value } : item),
   }));
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     if (!placeSelected || !hasCompleteDestination(draft)) {
